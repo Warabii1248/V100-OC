@@ -1,0 +1,14 @@
+[Unit]
+Description=gpuoc on every boot: VBIOS override + HBM 97 + k6 fast chain, then the routers; stock clocks when an attempt failed. /etc/gpuoc/always turns it on (gpuocalways.sh)
+After=nvidia-persistenced.service v100-power.service
+Wants=nvidia-persistenced.service
+ConditionPathExists=/etc/gpuoc/always
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/gpuoc/sr/gpuocboot.sh
+TimeoutStartSec=720
+
+[Install]
+WantedBy=multi-user.target

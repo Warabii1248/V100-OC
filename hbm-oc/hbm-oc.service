@@ -1,0 +1,13 @@
+[Unit]
+Description=HBM overclock on V100 / PG500 with an ECC guard (hbm-oc, 2026-11-28)
+After=nvidia-persistenced.service systemd-modules-load.service
+Before=llama-server.service llama-server-fn.service llama-server-tp.service llama-server-pg.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/hbm-oc run
+ExecStop=/usr/local/sbin/hbm-oc restore
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

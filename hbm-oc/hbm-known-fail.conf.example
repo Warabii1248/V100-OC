@@ -1,0 +1,6 @@
+# /etc/hbm-known-fail.conf - the lowest NDIV (13.5 MHz each) that gave an ECC error, per card (2026-11-28).
+# Read by v100-unlock (patched: apply at/above it is refused unless ALLOW_KNOWN_FAIL="<reason>") and ladder2.sh.
+# Setting ALLOW_KNOWN_FAIL should be a deliberate, reviewed decision. Never lower an entry
+# without a new test; add a line when a lower NDIV fails.
+0000:23:00.0 86 V100 1161MHz: DBE 06:40 (VBIOS timings) and 15:12 (row/command timings loosened), 2 retired pages
+0000:2d:00.0 102 PG500 1377MHz: SBE 07:16

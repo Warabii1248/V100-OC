@@ -1,0 +1,10 @@
+[Unit]
+Description=gpuoc temperature / Xid guard (tempguard.py v6 = the decisions of tempguard.sh v4 with NVML read in-process: trip 83 C, throttle 80 C, 75 C for 1 h, room + 50 C; no end; started by gpuocboot.sh before the routers; a trip stops and masks the four llama units and puts gpuoc on hold)
+After=v100-fan.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /opt/gpuoc/sr/tempguard.py 83 0
+ExecStopPost=/bin/sh /opt/gpuoc/sr/tempguard-stoppost.sh
+ExecStopPost=/bin/sh /opt/gpuoc/sr/gpuoc-guard-post.sh
+TimeoutStopSec=90

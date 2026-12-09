@@ -1,0 +1,41 @@
+v100-pg500-oc
+Copyright (c) 2026 Warabii1248. Licensed under the MIT License (see LICENSE).
+
+This repository contains, or is informed by, the following third-party work.
+
+1. Included code
+
+   v100-unlock/  is FBR RAM Downloader's v100-unlock agent with local changes
+   (an `apply --ndiv N` command, the boot NDIV recorded under /run/v100-unlock,
+   the PG500-216 stock NDIV, and a known-failure gate read from
+   /etc/hbm-known-fail.conf).
+     Source:  https://github.com/FBR-ROM/FBR-RAM-Downloader
+     License: MIT, Copyright (c) 2026 FBR ROM (v100-unlock/LICENSE)
+     Its own notice for 170tune is kept in v100-unlock/NOTICE.
+
+2. References (no code copied; register addresses, field layouts and data
+   formats were re-implemented from these descriptions)
+
+   170tune (MIT, Copyright (c) 2026 Cachenetics)
+     https://github.com/cachenetics/170tune
+     FBPA timing register layout used by gpuoc/hbmtiming.py.
+   nouveau (Linux DRM, MIT), envytools (MIT), NVIDIA open-gpu-doc (MIT)
+     Register addresses and sequences cited in gpuoc/k6pb/*.py and gpuoc/stage2.py.
+   nvidia-vbios-vix-editor by Panchovix (GPL-3.0)
+     https://github.com/Panchovix/nvidia-vbios-vix-editor
+   Tesla-v100-vbios-research by xmm2333 (GPL-3.0)
+     https://github.com/xmm2333/Tesla-v100-vbios-research
+     The VFE constant-MHz equation format used by gpuoc/vbios/build_xbar_payload.py
+     was documented by these projects; the byte layout was written independently.
+   v100-vbios-research by scvxzf1 (Apache-2.0)
+     https://github.com/scvxzf1/v100-vbios-research
+     VBIOS image layout notes.
+   CMP100-210 (PolyForm Noncommercial 1.0.0)
+     Observed register values and the PCI COMMAND memory-enable step are cited
+     in gpuoc/sr/sr.sh and gpuoc/k6pb/rmstate.py as observations only.
+
+3. Not included
+
+   No NVIDIA VBIOS image, VBIOS dump, InfoROM image, firmware or NVIDIA tool
+   binary is distributed here. NVIDIA, Tesla and GeForce are trademarks of
+   NVIDIA Corporation. This project is not affiliated with or endorsed by NVIDIA.

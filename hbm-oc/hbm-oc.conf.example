@@ -1,0 +1,5 @@
+# /etc/hbm-oc.conf — read by hbm-oc at start. <bdf> <NDIV>; clock = 13.5 MHz x NDIV. Remove a line to keep that card stock.
+# V100 1107 MHz (stock 877.5): 1134 passed 20 min, 1161 gave a DBE -> one more step of margin.
+# PG500-216 1309.5 MHz (stock 1107): 1377 gave an SBE; copy bandwidth and tg stop rising at 1309.5.
+0000:23:00.0 82
+0000:2d:00.0 97

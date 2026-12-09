@@ -1,0 +1,82 @@
+#!/bin/bash
+# hbm-oc (2026-11-28): keep the HBM overclock on V100 / PG500 and guard it with the ECC counters.
+#   hbm-oc run      (systemd ExecStart) apply NDIV from /etc/hbm-oc.conf to each card, then poll the volatile
+#                   ECC counters (SBE, DBE) every 2 s. The first increase on a card puts that card back to its
+#                   boot clock at once and writes /var/lib/hbm-oc/<bdf>.tripped, so later boots skip it until
+#                   the file is removed by hand. Counters unreadable 5 times in a row -> restore all and exit 1.
+#   hbm-oc restore  (systemd ExecStop) put every card back to its boot clock (no guard -> no overclock).
+#   hbm-oc status   clocks, conf, tripped files.
+# Why: a DBE at 1161 MHz on the V100 retired a VRAM page in the InfoROM for good (11-28); SBEs come first, so
+# stopping at the first SBE keeps DBEs away (PG500 1377 MHz: SBE caught in 4 s, no DBE). The clock is volatile: a reboot gives stock clocks.
+CONF=${HBM_OC_CONF:-/etc/hbm-oc.conf}         # the env overrides are for the offline test only
+STATE=${HBM_OC_STATE:-/var/lib/hbm-oc}
+B=${HBM_OC_UNLOCK:-/usr/local/sbin/v100-unlock}
+log() { echo "hbm-oc: $*"; }
+cards() { grep -vE '^\s*(#|$)' "$CONF" | awk '$2 ~ /^[0-9]+$/ && $2 >= 60 && $2 <= 104 {print tolower($1), $2}'; }
+ecc() { nvidia-smi --id="$1" --query-gpu=ecc.errors.corrected.volatile.device_memory,ecc.errors.uncorrected.volatile.device_memory \
+          --format=csv,noheader,nounits 2>/dev/null | tr -d ' '; }
+valid() { case "$1" in *[!0-9,]*|""|*,*,*) return 1;; *,*) return 0;; *) return 1;; esac; }
+# Why a card is not healthy enough to overclock (empty = healthy). 11-28 15:12: after a DBE the V100 stayed in
+# "GPU Recovery Action: Reset" and hbm-oc applied 1107 MHz to it twice (15:12:33, 15:32:28) as if nothing had happened.
+unhealthy() {   # $1 bdf, $2 "SBE,DBE"
+  [ "${2#*,}" = 0 ] || { echo "volatile DBE ${2#*,}"; return; }
+  local q; q=$(nvidia-smi -q -i "$1" 2>/dev/null | tr -s ' ')
+  case "$q" in *"GPU 0000"*) ;; *) echo "nvidia-smi -q unreadable"; return;; esac   # an error text is not a report
+  case "$q" in *"Pending Page Blacklist : Yes"*) echo "page retirement pending (reboot or reset first)"; return;; esac
+  case "$q" in *"GPU Recovery Action : "*)
+    case "$q" in *"GPU Recovery Action : None"*) ;; *) echo "GPU recovery action is not None"; return;; esac;;
+  esac
+}
+
+case "$1" in
+  restore)
+    while read -r bdf n; do $B restore --card "$bdf"; log "$bdf restore rc=$?"; done < <(cards)
+    exit 0 ;;
+  status)
+    $B status; echo "conf:"; cards; ls -l "$STATE"/*.tripped 2>/dev/null && cat "$STATE"/*.tripped
+    exit 0 ;;
+  run) ;;
+  *) echo "usage: hbm-oc run|restore|status"; exit 2 ;;
+esac
+
+mkdir -p "$STATE"
+declare -A BASE MHZ
+while read -r bdf n; do
+  if [ -e "$STATE/$bdf.tripped" ]; then log "$bdf skipped: tripped earlier ($(head -1 "$STATE/$bdf.tripped"))"; continue; fi
+  e=$(ecc "$bdf")
+  valid "$e" || { log "$bdf ECC unreadable ($e): not overclocking it"; continue; }
+  why=$(unhealthy "$bdf" "$e")
+  [ -z "$why" ] || { log "$bdf not overclocked: $why"; continue; }
+  $B apply --ndiv "$n" --card "$bdf"; rc=$?
+  if [ "$rc" != 0 ]; then log "$bdf apply NDIV $n failed rc=$rc"; $B restore --card "$bdf"; continue; fi
+  BASE[$bdf]=$e; MHZ[$bdf]=$(awk -v n="$n" 'BEGIN{printf "%.1f", 13.5*n}')
+  log "$bdf NDIV $n (${MHZ[$bdf]} MHz) applied, ECC baseline $e (SBE,DBE)"
+done < <(cards)
+[ ${#BASE[@]} = 0 ] && { log "no card overclocked; guard not needed"; exit 0; }
+
+trap 'exit 0' TERM INT   # ExecStop does the restore
+bad=0
+while [ ${#BASE[@]} -gt 0 ]; do
+  sleep 2
+  for bdf in "${!BASE[@]}"; do
+    e=$(ecc "$bdf")
+    if ! valid "$e"; then
+      bad=$((bad+1))
+      if [ "$bad" -ge 5 ]; then
+        log "ECC unreadable 5 times ($bdf: '$e'): restoring all cards"
+        for c in "${!BASE[@]}"; do $B restore --card "$c"; done
+        exit 1
+      fi
+      continue
+    fi
+    bad=0
+    if [ "$e" != "${BASE[$bdf]}" ]; then
+      $B restore --card "$bdf"; rc=$?
+      msg="$(date '+%F %T') ECC ${BASE[$bdf]} -> $e (SBE,DBE) at ${MHZ[$bdf]} MHz; restore rc=$rc"
+      echo "$msg" > "$STATE/$bdf.tripped"
+      log "$bdf TRIPPED: $msg (remove $STATE/$bdf.tripped to overclock it again)"
+      unset "BASE[$bdf]"
+    fi
+  done
+done
+log "all cards tripped; guard ends"

@@ -1,0 +1,8 @@
+[Unit]
+Description=gpuoc daily pattern test while idle (gpuoccheck.sh). Skips unless the routers are idle; once a day
+After=gpuoc-boot.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/gpuoc/sr/gpuoccheck.sh
+TimeoutStartSec=600
